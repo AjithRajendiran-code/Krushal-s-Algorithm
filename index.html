@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kruskal's Algorithm — Interactive Tracer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f17;
+    --panel: #13161f;
+    --border: #1e2333;
+    --accent: #00e5a0;
+    --accent2: #7c6fff;
+    --warn: #ff6b35;
+    --muted: #4a5270;
+    --text: #d4d8f0;
+    --text-dim: #6b7299;
+    --highlight-line: #1a2040;
+    --active-line: #0d2a1a;
+    --edge-default: #2a3050;
+    --edge-active: #00e5a0;
+    --edge-rejected: #ff4757;
+    --node-bg: #1a1f35;
+    --node-border: #2e3660;
+    --font-code: 'JetBrains Mono', monospace;
+    --font-ui: 'Space Grotesk', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    width: 40px; height: 40px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-code);
+    font-size: 18px; font-weight: 700;
+    color: var(--bg);
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  header p {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .badge {
+    margin-left: auto;
+    background: rgba(0,229,160,0.1);
+    border: 1px solid rgba(0,229,160,0.25);
+    color: var(--accent);
+    font-size: 11px;
+    font-family: var(--font-code);
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+  }
+
+  /* Main layout */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 16px;
+  }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+  }
+
+  .panel-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  /* Graph canvas */
+  #graph-panel { grid-row: 1 / 3; }
+
+  #graph-canvas {
+    width: 100%;
+    height: 420px;
+    display: block;
+  }
+
+  /* Code panel */
+  #code-panel { position: relative; }
+
+  .code-block {
+    padding: 12px 0;
+    font-family: var(--font-code);
+    font-size: 13px;
+    line-height: 1.7;
+    overflow-y: auto;
+    max-height: 360px;
+  }
+
+  .code-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    padding: 1px 0;
+    transition: background 0.25s;
+    position: relative;
+    cursor: default;
+  }
+
+  .code-line:hover { background: rgba(255,255,255,0.03); }
+
+  .code-line.active-line {
+    background: var(--active-line) !important;
+    border-left: 3px solid var(--accent);
+  }
+
+  .code-line.highlight-line {
+    background: var(--highlight-line);
+  }
+
+  .line-num {
+    color: var(--muted);
+    user-select: none;
+    min-width: 44px;
+    text-align: right;
+    padding-right: 16px;
+    font-size: 11px;
+    padding-top: 1px;
+    flex-shrink: 0;
+  }
+
+  .line-arrow {
+    width: 18px;
+    flex-shrink: 0;
+    text-align: center;
+    color: var(--accent);
+    font-size: 12px;
+    padding-top: 1px;
+  }
+
+  .line-code { flex: 1; padding-right: 12px; white-space: pre; }
+
+  /* Syntax colors */
+  .kw { color: #ff79c6; }
+  .fn { color: #7c6fff; }
+  .cm { color: var(--muted); font-style: italic; }
+  .st { color: #f1fa8c; }
+  .nm { color: #ff6b35; }
+  .op { color: #8be9fd; }
+  .cl { color: #50fa7b; }
+
+  /* Explanation box */
+  #explanation-panel {}
+
+  .explanation-content {
+    padding: 16px;
+    min-height: 120px;
+  }
+
+  #exp-step {
+    font-family: var(--font-code);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  #exp-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  #exp-desc {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.7;
+  }
+
+  #exp-vars {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .var-chip {
+    background: rgba(124,111,255,0.12);
+    border: 1px solid rgba(124,111,255,0.25);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-family: var(--font-code);
+    font-size: 12px;
+    color: var(--accent2);
+  }
+
+  .var-chip span { color: var(--accent); }
+
+  /* Controls */
+  #controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: rgba(255,255,255,0.01);
+  }
+
+  .btn {
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-primary:hover { background: #00ffb2; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-danger {
+    background: transparent;
+    border: 1px solid rgba(255,107,53,0.3);
+    color: var(--warn);
+  }
+  .btn-danger:hover { background: rgba(255,107,53,0.1); }
+
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; }
+
+  .step-counter {
+    margin-left: auto;
+    font-family: var(--font-code);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .step-counter span { color: var(--accent); }
+
+  /* MST Result */
+  #mst-panel {}
+
+  .mst-list {
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 80px;
+  }
+
+  .mst-edge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: rgba(0,229,160,0.06);
+    border: 1px solid rgba(0,229,160,0.15);
+    border-radius: 8px;
+    font-family: var(--font-code);
+    font-size: 13px;
+    color: var(--accent);
+    animation: slideIn 0.3s ease;
+  }
+
+  .mst-edge.rejected {
+    background: rgba(255,71,87,0.06);
+    border-color: rgba(255,71,87,0.15);
+    color: var(--edge-rejected);
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .mst-empty {
+    color: var(--text-dim);
+    font-size: 13px;
+    padding: 16px 0 8px;
+    font-style: italic;
+  }
+
+  /* Union-Find table */
+  #uf-panel { }
+
+  .uf-table-wrap {
+    padding: 12px 16px;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-code);
+    font-size: 12px;
+  }
+
+  th {
+    color: var(--text-dim);
+    font-weight: 600;
+    padding: 6px 10px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: 0.5px;
+    font-size: 11px;
+  }
+
+  td {
+    text-align: center;
+    padding: 6px 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    transition: background 0.3s, color 0.3s;
+  }
+
+  td.changed {
+    background: rgba(0,229,160,0.1);
+    color: var(--accent);
+  }
+
+  /* Sorted edges table */
+  #edges-panel {}
+
+  .edge-list {
+    padding: 10px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .edge-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    font-family: var(--font-code);
+    font-size: 12px;
+    transition: all 0.3s;
+  }
+
+  .edge-item .edge-weight {
+    background: rgba(255,255,255,0.07);
+    border-radius: 4px;
+    padding: 2px 8px;
+    min-width: 36px;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  .edge-item .edge-nodes { color: var(--text-dim); }
+
+  .edge-item.processing {
+    background: rgba(0,229,160,0.08);
+    border-color: rgba(0,229,160,0.25);
+  }
+
+  .edge-item.processing .edge-weight { color: var(--accent); }
+
+  .edge-item.accepted {
+    background: rgba(0,229,160,0.05);
+    border-color: rgba(0,229,160,0.12);
+    opacity: 0.6;
+  }
+
+  .edge-item.rejected {
+    background: rgba(255,71,87,0.05);
+    border-color: rgba(255,71,87,0.12);
+    opacity: 0.5;
+    text-decoration: line-through;
+  }
+
+  .edge-status {
+    margin-left: auto;
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+
+  .edge-status.s-accept {
+    background: rgba(0,229,160,0.15);
+    color: var(--accent);
+  }
+
+  .edge-status.s-reject {
+    background: rgba(255,71,87,0.15);
+    color: var(--edge-rejected);
+  }
+
+  .edge-status.s-curr {
+    background: rgba(124,111,255,0.15);
+    color: var(--accent2);
+  }
+
+  /* Progress bar */
+  .progress-bar {
+    height: 2px;
+    background: var(--border);
+    position: relative;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    width: 0%;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 8px rgba(0,229,160,0.4);
+  }
+
+  /* Info strip */
+  .info-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border-top: 1px solid var(--border);
+  }
+
+  .info-cell {
+    background: var(--panel);
+    padding: 10px 14px;
+    text-align: center;
+  }
+
+  .info-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .info-val {
+    font-family: var(--font-code);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  /* Speed control */
+  .speed-wrap {
+    display: flex; align-items: center; gap: 8px;
+    margin-left: auto;
+  }
+  .speed-wrap label { font-size: 12px; color: var(--text-dim); }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 80px; height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  /* Tooltip */
+  .tooltip {
+    position: absolute;
+    background: #1e2333;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--text);
+    pointer-events: none;
+    z-index: 100;
+    white-space: nowrap;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    display: none;
+  }
+
+  /* Auto-play button */
+  .btn-auto { min-width: 90px; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <header>
+    <div class="logo">K</div>
+    <div>
+      <h1>Kruskal's Algorithm — Interactive Tracer</h1>
+      <p>Step through each line of code and see how Minimum Spanning Tree is built</p>
+    </div>
+    <span class="badge">BCA / DAA</span>
+  </header>
+
+  <div class="main">
+
+    <!-- LEFT: Graph Visualization -->
+    <div class="panel" id="graph-panel">
+      <div class="panel-header">
+        <div class="panel-dot"></div>
+        <span class="panel-title">Graph Visualization</span>
+        <span style="margin-left:auto;font-size:11px;color:var(--text-dim);font-family:var(--font-code)">4 nodes · 5 edges</span>
+      </div>
+      <canvas id="graph-canvas"></canvas>
+      <div class="info-strip">
+        <div class="info-cell">
+          <div class="info-label">MST Weight</div>
+          <div class="info-val" id="info-weight">0</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">MST Edges</div>
+          <div class="info-val" id="info-edges">0 / 3</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Processed</div>
+          <div class="info-val" id="info-processed">0 / 5</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Status</div>
+          <div class="info-val" id="info-status" style="font-size:13px">READY</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT TOP: Code Panel -->
+    <div class="panel" id="code-panel">
+      <div class="panel-header">
+        <div class="panel-dot" style="background:var(--accent2);box-shadow:0 0 6px var(--accent2)"></div>
+        <span class="panel-title">Code — Line by Line</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+      <div class="code-block" id="code-block"></div>
+      <div id="controls">
+        <button class="btn btn-secondary" id="btn-prev" onclick="prevStep()" disabled>← Prev</button>
+        <button class="btn btn-primary" id="btn-next" onclick="nextStep()">Next →</button>
+        <button class="btn btn-auto" id="btn-auto" onclick="toggleAuto()">▶ Auto</button>
+        <button class="btn btn-danger" onclick="resetAll()">↺ Reset</button>
+        <div class="speed-wrap">
+          <label>Speed</label>
+          <input type="range" id="speed-slider" min="300" max="2000" value="900" step="100">
+        </div>
+        <span class="step-counter">Step <span id="step-num">0</span> / <span id="step-total">0</span></span>
+      </div>
+    </div>
+
+    <!-- RIGHT MIDDLE: Explanation + Variables -->
+    <div class="panel" id="explanation-panel">
+      <div class="panel-header">
+        <div class="panel-dot" style="background:#ff6b35;box-shadow:0 0 6px #ff6b35"></div>
+        <span class="panel-title">What's Happening Now</span>
+      </div>
+      <div class="explanation-content">
+        <div id="exp-step">Step 0</div>
+        <div id="exp-title">Ready to Start</div>
+        <div id="exp-desc">Click "Next →" to begin stepping through Kruskal's Algorithm. Each click will highlight the code line being executed and explain what it does.</div>
+        <div id="exp-vars"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT BOTTOM row: Union-Find + MST edges (2 cols) -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;grid-column:2">
+
+      <!-- Union-Find State -->
+      <div class="panel" id="uf-panel">
+        <div class="panel-header">
+          <div class="panel-dot" style="background:#7c6fff;box-shadow:0 0 6px #7c6fff"></div>
+          <span class="panel-title">Union-Find State</span>
+        </div>
+        <div class="uf-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Node</th>
+                <th>Parent</th>
+                <th>Rank</th>
+              </tr>
+            </thead>
+            <tbody id="uf-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sorted Edges -->
+      <div class="panel" id="edges-panel">
+        <div class="panel-header">
+          <div class="panel-dot" style="background:#f1fa8c;box-shadow:0 0 6px #f1fa8c"></div>
+          <span class="panel-title">Edges (Sorted)</span>
+        </div>
+        <div class="edge-list" id="edge-list"></div>
+      </div>
+
+    </div>
+
+    <!-- MST Result -->
+    <div class="panel" style="grid-column:1 / -1">
+      <div class="panel-header">
+        <div class="panel-dot" style="background:var(--accent)"></div>
+        <span class="panel-title">MST Result Log</span>
+      </div>
+      <div class="mst-list" id="mst-list">
+        <div class="mst-empty" id="mst-empty">MST edges will appear here as they are accepted...</div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /wrapper -->
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// =====================================================
+//  DATA
+// =====================================================
+const GRAPH = {
+  vertices: 4,
+  edges: [
+    {w:10, s:0, e:1},
+    {w:6,  s:0, e:2},
+    {w:5,  s:0, e:3},
+    {w:15, s:1, e:3},
+    {w:4,  s:2, e:3}
+  ]
+};
+
+const SORTED_EDGES = [...GRAPH.edges].sort((a,b)=>a.w-b.w);
+
+// Node positions on canvas (will be computed on render)
+const NODE_LABELS = ['0','1','2','3'];
+let nodePos = [];
+
+// =====================================================
+//  CODE LINES
+// =====================================================
+const CODE_LINES = [
+  { code: `<span class="kw">class</span> <span class="cl">Graph</span>:`, cm: '' },
+  { code: `  <span class="kw">def</span> <span class="fn">__init__</span>(<span class="op">self</span>, vertices):`, cm: '' },
+  { code: `    <span class="op">self</span>.V = vertices`, cm: '' },
+  { code: `    <span class="op">self</span>.graph = []`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `  <span class="kw">def</span> <span class="fn">add_edge</span>(<span class="op">self</span>, u, v, w):`, cm: '' },
+  { code: `    <span class="op">self</span>.graph.append([u, v, w])`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `  <span class="kw">def</span> <span class="fn">find</span>(<span class="op">self</span>, parent, i):`, cm: '' },
+  { code: `    <span class="kw">if</span> parent[i] == i:`, cm: '' },
+  { code: `      <span class="kw">return</span> i`, cm: '' },
+  { code: `    <span class="kw">return</span> <span class="op">self</span>.<span class="fn">find</span>(parent, parent[i])`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `  <span class="kw">def</span> <span class="fn">union</span>(<span class="op">self</span>, parent, rank, x, y):`, cm: '' },
+  { code: `    <span class="kw">if</span> rank[x] < rank[y]:`, cm: '' },
+  { code: `      parent[x] = y`, cm: '' },
+  { code: `    <span class="kw">elif</span> rank[x] > rank[y]:`, cm: '' },
+  { code: `      parent[y] = x`, cm: '' },
+  { code: `    <span class="kw">else</span>:`, cm: '' },
+  { code: `      parent[y] = x`, cm: '' },
+  { code: `      rank[x] += <span class="nm">1</span>`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `  <span class="kw">def</span> <span class="fn">kruskal</span>(<span class="op">self</span>):`, cm: '' },
+  { code: `    result = []`, cm: '' },
+  { code: `    i, e = <span class="nm">0</span>, <span class="nm">0</span>`, cm: '' },
+  { code: ``, cm: '    <span class="cm"># Sort edges by weight</span>' },
+  { code: `    <span class="op">self</span>.graph = <span class="fn">sorted</span>(<span class="op">self</span>.graph, key=<span class="kw">lambda</span> item: item[<span class="nm">2</span>])`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `    parent = []`, cm: '' },
+  { code: `    rank = []`, cm: '' },
+  { code: ``, cm: '    <span class="cm"># Initialize parent and rank</span>' },
+  { code: `    <span class="kw">for</span> node <span class="kw">in</span> range(<span class="op">self</span>.V):`, cm: '' },
+  { code: `      parent.append(node)`, cm: '' },
+  { code: `      rank.append(<span class="nm">0</span>)`, cm: '' },
+  { code: ``, cm: '    <span class="cm"># Main loop</span>' },
+  { code: `    <span class="kw">while</span> e < <span class="op">self</span>.V - <span class="nm">1</span>:`, cm: '' },
+  { code: `      u, v, w = <span class="op">self</span>.graph[i]`, cm: '' },
+  { code: `      i += <span class="nm">1</span>`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `      x = <span class="op">self</span>.<span class="fn">find</span>(parent, u)`, cm: '' },
+  { code: `      y = <span class="op">self</span>.<span class="fn">find</span>(parent, v)`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `      <span class="kw">if</span> x != y:`, cm: '' },
+  { code: `        e += <span class="nm">1</span>`, cm: '' },
+  { code: `        result.append([u, v, w])`, cm: '' },
+  { code: `        <span class="op">self</span>.<span class="fn">union</span>(parent, rank, x, y)`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `    <span class="kw">print</span>(<span class="st">"Edge : Weight"</span>)`, cm: '' },
+  { code: `    <span class="kw">for</span> u, v, weight <span class="kw">in</span> result:`, cm: '' },
+  { code: `      <span class="kw">print</span>(<span class="st">f"{u}-{v}: {weight}"</span>)`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `    <span class="kw">print</span>(<span class="st">"Estimated Time Complexity: O(E log E) or O(E log V)"</span>)`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `<span class="cm"># Driver code</span>`, cm: '' },
+  { code: `g = <span class="fn">Graph</span>(<span class="nm">4</span>)`, cm: '' },
+  { code: `g.<span class="fn">add_edge</span>(<span class="nm">0</span>, <span class="nm">1</span>, <span class="nm">10</span>)`, cm: '' },
+  { code: `g.<span class="fn">add_edge</span>(<span class="nm">0</span>, <span class="nm">2</span>, <span class="nm">6</span>)`, cm: '' },
+  { code: `g.<span class="fn">add_edge</span>(<span class="nm">0</span>, <span class="nm">3</span>, <span class="nm">5</span>)`, cm: '' },
+  { code: `g.<span class="fn">add_edge</span>(<span class="nm">1</span>, <span class="nm">3</span>, <span class="nm">15</span>)`, cm: '' },
+  { code: `g.<span class="fn">add_edge</span>(<span class="nm">2</span>, <span class="nm">3</span>, <span class="nm">4</span>)`, cm: '' },
+  { code: ``, cm: '' },
+  { code: `g.<span class="fn">kruskal</span>()`, cm: '' }
+];
+
+// =====================================================
+//  STEPS — each step has: lines[], title, desc, vars[], edgeIdx, action
+// =====================================================
+let steps = [];
+let mstWeight = 0;
+let mstEdgeCount = 0;
+
+function buildSteps() {
+  steps = [];
+
+  // Init steps
+  steps.push({
+    lines:[55,1,2,3,4],
+    title:'Graph & __init__ defined',
+    desc:'<ul><li><b>self.V:</b> The total number of Vertices (cities) in our graph.</li><li><b>self.graph:</b> An empty list that will store all our edges (roads).</li></ul>',
+    vars:[{k:'self.V',v:'4'},{k:'self.graph',v:'[]'}],
+    action: 'init_graph'
+  });
+
+  const edges_to_add = [
+    {u: 0, v: 1, w: 10, line: 56},
+    {u: 0, v: 2, w: 6, line: 57},
+    {u: 0, v: 3, w: 5, line: 58},
+    {u: 1, v: 3, w: 15, line: 59},
+    {u: 2, v: 3, w: 4, line: 60}
+  ];
+
+  edges_to_add.forEach((ed, idx) => {
+    steps.push({
+      lines:[ed.line, 6, 7],
+      title:`add_edge(${ed.u}, ${ed.v}, ${ed.w}) called`,
+      desc:`We call add_edge() for the next route. <ul><li><b>u:</b> Starting vertex = <b>${ed.u}</b></li><li><b>v:</b> Ending vertex = <b>${ed.v}</b></li><li><b>w:</b> Edge weight = <b>${ed.w}</b></li></ul>This edge is appended into <b>self.graph</b>.`,
+      vars:[{k:'u',v:`${ed.u}`},{k:'v',v:`${ed.v}`},{k:'w',v:`${ed.w}`}],
+      action:`add_edge_${idx}`
+    });
+  });
+
+  steps.push({
+    lines:[62,23,24,25,29,30,32,33,34],
+    title:'Initialize Variables for Kruskal\'s',
+    desc:'<ul><li><b>i:</b> A counter variable used to pick the next edge from our sorted list.</li><li><b>e:</b> A counter variable keeping track of how many edges we have successfully added to our Minimum Spanning Tree.</li><li><b>parent & rank:</b> Arrays used for the Union-Find logic to detect cycles.</li></ul>',
+    vars:[{k:'i (edge index)',v:'0'},{k:'e (MST edges)',v:'0'}],
+    action:'init_uf'
+  });
+
+  steps.push({
+    lines:[27],
+    title:'Sort edges by weight',
+    desc:'<b>The Greedy Strategy:</b> We sort all the edges in <b>self.graph</b> by their weight <b>(w)</b> from lowest to highest. Kruskal\'s always tries to pick the cheapest edge available first.',
+    vars:[{k:'sorted (by w)',v:'[2,3,4]→[0,3,5]→[0,2,6]→[0,1,10]→[1,3,15]'}],
+    action:'sort_edges'
+  });
+
+  // Process each sorted edge
+  let parent = [0,1,2,3];
+  let rank   = [0,0,0,0];
+  let accepted = 0;
+
+  for (let i = 0; i < SORTED_EDGES.length; i++) {
+    const {w,s,e} = SORTED_EDGES[i];
+
+    // Find step
+    const sr = findRoot(parent, s);
+    const er = findRoot(parent, e);
+    const noCycle = sr !== er;
+
+    steps.push({
+      lines:[36,37,38],
+      title:`Processing current edge at index i`,
+      desc:`We take the next element at index <b>i</b> from our sorted list. <br><br><ul><li><b>u:</b> Starting vertex = <b>${s}</b></li><li><b>v:</b> Ending vertex = <b>${e}</b></li><li><b>w:</b> Edge weight = <b>${w}</b></li></ul>We then increment <b>i += 1</b> to look at the next edge next time.`,
+      vars:[{k:'u',v:`${s}`},{k:'v',v:`${e}`},{k:'w',v:`${w}`}],
+      action:`process_edge:${i}`,
+      edgeIdx: i
+    });
+
+    steps.push({
+      lines:[40,41],
+      title:`find() roots for u and v`,
+      desc:`We use the <i>find()</i> function to see which network structures <b>u</b> and <b>v</b> currently belong to. <br><br><ul><li><b>x:</b> The root/boss network of vertex <b>u</b> = <b>${sr}</b></li><li><b>y:</b> The root/boss network of vertex <b>v</b> = <b>${er}</b></li></ul>`,
+      vars:[{k:`x (root of u)`,v:`${sr}`},{k:`y (root of v)`,v:`${er}`}],
+      action:`find_step:${i}`,
+      edgeIdx: i
+    });
+
+    if (noCycle) {
+      // Union
+      if (rank[sr] < rank[er]) {
+        parent[sr] = er;
+      } else if (rank[sr] > rank[er]) {
+        parent[er] = sr;
+      } else {
+        parent[er] = sr;
+        rank[sr]++;
+      }
+      accepted++;
+
+      steps.push({
+        lines:[43,44,45,46],
+        title:`No Cycle (x != y)! Add to MST`,
+        desc:`Since <b>x (${sr})</b> is not equal to <b>y (${er})</b>, these nodes are not yet connected. Adding this edge won't create a loop!<br><br>We increment <b>e += 1</b> to mark an edge added, append <b>[u, v, w]</b> to our results, and call <i>union()</i>.`,
+        vars:[{k:'x != y ?',v:'TRUE'},{k:'e',v:`${accepted}`}],
+        action:`union_accept:${i}`,
+        edgeIdx: i,
+        parentSnap:[...parent], rankSnap:[...rank]
+      });
+
+      steps.push({
+        lines:[14,15,16,17,18,19,20,21],
+        title:`union() function merges x and y`,
+        desc:`We officially merge network <b>x</b> and network <b>y</b> together inside our <b>parent</b> and <b>rank</b> arrays. Now, node <b>u</b> and node <b>v</b> are in the same tree!`,
+        vars:[{k:'parent',v:`[${parent}]`},{k:'rank',v:`[${rank}]`}],
+        action:`accept_edge:${i}`,
+        edgeIdx: i,
+        parentSnap:[...parent], rankSnap:[...rank]
+      });
+      mstWeight += w;
+    } else {
+      steps.push({
+        lines:[43],
+        title:`Cycle detected (x == y)! Skip edge`,
+        desc:`Wait! Both <b>u</b> and <b>v</b> have the same root network (<b>x == y</b>, both are <b>${sr}</b>). They are already connected. <br><br>Building this edge would cause a closed loop (cycle). We skip this edge entirely and don't increment <b>e</b>.`,
+        vars:[{k:'x == y ?',v:`TRUE (${sr}==${er})`}],
+        action:`reject_edge:${i}`,
+        edgeIdx: i,
+        parentSnap:[...parent], rankSnap:[...rank]
+      });
+    }
+  }
+
+  steps.push({
+    lines:[48,49,50,52],
+    title:'Algorithm Complete!',
+    desc:`The loop finishes when <b>e < self.V - 1</b> is no longer true (we found our 3 minimum required edges for 4 vertices).<br><br>The final MST connects all nodes with a total minimum weight of <b>${mstWeight}</b>.`,
+    vars:[{k:'e (Final Edges built)',v:`${accepted}`},{k:'Total weight',v:`${mstWeight}`}],
+    action:'done'
+  });
+
+  document.getElementById('step-total').textContent = steps.length;
+}
+
+function findRoot(parent, node) {
+  if (parent[node] === node) return node;
+  return findRoot(parent, parent[node]);
+}
+
+// =====================================================
+//  STATE
+// =====================================================
+let currentStep = -1;
+let autoTimer = null;
+let mstEdges = [];
+let rejectedEdges = [];
+let edgeStatus = new Array(SORTED_EDGES.length).fill('pending');
+let ufState = { parent: [0,1,2,3], rank: [0,0,0,0] };
+let totalWeight = 0;
+let activeEdgeIdx = -1;
+let visibleEdgesCount = 0;
+let graphInitialized = false;
+
+// =====================================================
+//  RENDER CODE
+// =====================================================
+function renderCode() {
+  const cb = document.getElementById('code-block');
+  cb.innerHTML = CODE_LINES.map((l, i) => {
+    const lineNum = i + 1;
+    return `<div class="code-line" id="cl-${i}" data-line="${i}">
+      <span class="line-num">${lineNum}</span>
+      <span class="line-arrow" id="la-${i}"></span>
+      <span class="line-code">${l.code}${l.cm ? ' ' + l.cm : ''}</span>
+    </div>`;
+  }).join('');
+}
+
+function highlightLines(lineIndices) {
+  document.querySelectorAll('.code-line').forEach(el => {
+    el.classList.remove('active-line','highlight-line');
+    el.querySelector('.line-arrow').textContent = '';
+  });
+  lineIndices.forEach((li, idx) => {
+    const el = document.getElementById(`cl-${li-1}`);
+    if (!el) return;
+    if (idx === 0) {
+      el.classList.add('active-line');
+      el.querySelector('.line-arrow').textContent = '▶';
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } else {
+      el.classList.add('highlight-line');
+    }
+  });
+}
+
+// =====================================================
+//  CANVAS DRAWING
+// =====================================================
+function getCanvas() { return document.getElementById('graph-canvas'); }
+function getCtx() { return getCanvas().getContext('2d'); }
+
+function setupCanvas() {
+  const c = getCanvas();
+  c.width = c.offsetWidth * window.devicePixelRatio;
+  c.height = c.offsetHeight * window.devicePixelRatio;
+  const ctx = c.getContext('2d');
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+  const W = c.offsetWidth, H = c.offsetHeight;
+  const cx = W/2, cy = H/2;
+  const r = Math.min(W, H) * 0.32;
+
+  // Positions: node 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
+  nodePos = [
+    { x: cx - r*0.8, y: cy - r*0.7 },
+    { x: cx + r*0.8, y: cy - r*0.7 },
+    { x: cx - r*0.8, y: cy + r*0.7 },
+    { x: cx + r*0.8, y: cy + r*0.7 },
+  ];
+
+  drawGraph();
+}
+
+function drawGraph() {
+  if (nodePos.length === 0) return; // Prevent drawing if coords aren't set yet
+
+  const c = getCanvas();
+  const ctx = getCtx();
+  const W = c.offsetWidth, H = c.offsetHeight;
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw edges
+  GRAPH.edges.slice(0, visibleEdgesCount).forEach((edge, i) => {
+    const sIdx = SORTED_EDGES.indexOf(edge);
+    const st = edgeStatus[sIdx];
+    let color = '#2a3050';
+    let lineW = 1.5;
+
+    if (sIdx === activeEdgeIdx) {
+      color = '#7c6fff';
+      lineW = 3;
+    } else if (st === 'accepted') {
+      color = '#00e5a0';
+      lineW = 3;
+    } else if (st === 'rejected') {
+      color = '#ff4757';
+      lineW = 1.5;
+    }
+
+    const p1 = nodePos[edge.s], p2 = nodePos[edge.e];
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineW;
+    ctx.globalAlpha = st === 'rejected' ? 0.35 : 1;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Weight label
+    const mx = (p1.x + p2.x)/2, my = (p1.y + p2.y)/2;
+    ctx.save();
+    ctx.fillStyle = '#1a1f35';
+    ctx.fillRect(mx-16, my-10, 32, 20);
+    ctx.fillStyle = sIdx === activeEdgeIdx ? '#7c6fff' : (st==='accepted' ? '#00e5a0' : st==='rejected' ? '#ff475788' : '#6b7299');
+    ctx.font = `600 12px JetBrains Mono`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(edge.w, mx, my);
+    ctx.restore();
+  });
+
+  // Draw nodes (only if graph has been initialized)
+  if (graphInitialized) {
+    nodePos.forEach((pos, i) => {
+      const isActive = mstEdges.some(e => e.s===i || e.e===i) || 
+        (activeEdgeIdx>=0 && (SORTED_EDGES[activeEdgeIdx].s===i || SORTED_EDGES[activeEdgeIdx].e===i));
+      const glowColor = isActive ? 'rgba(0,229,160,0.25)' : 'rgba(124,111,255,0.1)';
+
+      // Glow
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 28, 0, Math.PI*2);
+      ctx.fillStyle = glowColor;
+      ctx.fill();
+
+      // Node circle
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 20, 0, Math.PI*2);
+      ctx.fillStyle = '#1a1f35';
+      ctx.strokeStyle = isActive ? '#00e5a0' : '#2e3660';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+
+      // Label
+      ctx.fillStyle = isActive ? '#00e5a0' : '#d4d8f0';
+      ctx.font = `700 14px JetBrains Mono`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(i, pos.x, pos.y);
+    });
+  }
+}
+
+// =====================================================
+//  UNION-FIND TABLE
+// =====================================================
+function initUFTable() {
+  ufState = { parent:[0,1,2,3], rank:[0,0,0,0] };
+  renderUFTable(null, null);
+}
+
+function renderUFTable(changedParents, changedRanks) {
+  const tbody = document.getElementById('uf-tbody');
+  tbody.innerHTML = [0,1,2,3].map(i => {
+    const pChange = changedParents && changedParents.includes(i);
+    const rChange = changedRanks && changedRanks.includes(i);
+    return `<tr>
+      <td>${i}</td>
+      <td class="${pChange?'changed':''}">${ufState.parent[i]}</td>
+      <td class="${rChange?'changed':''}">${ufState.rank[i]}</td>
+    </tr>`;
+  }).join('');
+}
+
+// =====================================================
+//  EDGE LIST
+// =====================================================
+function renderEdgeList() {
+  const el = document.getElementById('edge-list');
+  el.innerHTML = SORTED_EDGES.map((edge, i) => {
+    const st = edgeStatus[i];
+    const isCurr = i === activeEdgeIdx;
+    let cls = '';
+    let badge = '';
+    if (isCurr) { cls = 'processing'; badge = `<span class="edge-status s-curr">CURRENT</span>`; }
+    else if (st === 'accepted') { cls = 'accepted'; badge = `<span class="edge-status s-accept">✓ MST</span>`; }
+    else if (st === 'rejected') { cls = 'rejected'; badge = `<span class="edge-status s-reject">✗ CYCLE</span>`; }
+
+    return `<div class="edge-item ${cls}">
+      <span class="edge-weight" style="color:${isCurr?'#7c6fff':st==='accepted'?'#00e5a0':st==='rejected'?'#ff4757':'#6b7299'}">${edge.w}</span>
+      <span class="edge-nodes">${edge.s} ── ${edge.e}</span>
+      ${badge}
+    </div>`;
+  }).join('');
+}
+
+// =====================================================
+//  MST LOG
+// =====================================================
+function updateMSTLog() {
+  const list = document.getElementById('mst-list');
+  const empty = document.getElementById('mst-empty');
+  if (mstEdges.length === 0 && rejectedEdges.length === 0) {
+    empty.style.display = '';
+    list.innerHTML = '';
+    list.appendChild(empty);
+    return;
+  }
+  empty.style.display = 'none';
+  const all = [...mstEdges.map(e=>({...e,type:'accept'})), ...rejectedEdges.map(e=>({...e,type:'reject'}))];
+  all.sort((a,b) => a.order - b.order);
+  list.innerHTML = all.map(e =>
+    e.type === 'accept'
+      ? `<div class="mst-edge">✅ Edge ${e.s} ── ${e.e}  (weight = ${e.w})  →  Added to MST</div>`
+      : `<div class="mst-edge rejected">❌ Edge ${e.s} ── ${e.e}  (weight = ${e.w})  →  Skipped (creates cycle)</div>`
+  ).join('');
+}
+
+// =====================================================
+//  STEP LOGIC
+// =====================================================
+function applyStep(s) {
+  if (!s) return;
+  const { action, edgeIdx, parentSnap, rankSnap } = s;
+
+  if (!action) return;
+
+  if (action === 'init_graph') {
+    graphInitialized = true;
+    visibleEdgesCount = 0;
+    drawGraph();
+  }
+
+  if (action && action.startsWith('add_edge_')) {
+    graphInitialized = true;
+    const num = parseInt(action.split('_')[2]) + 1;
+    visibleEdgesCount = num;
+    drawGraph();
+  }
+
+  if (action === 'show_edges') {
+    renderEdgeList();
+  }
+
+  if (action === 'init_uf') {
+    initUFTable();
+    renderEdgeList();
+    document.getElementById('info-status').textContent = 'RUNNING';
+  }
+
+  if (action === 'sort_edges') {
+    renderEdgeList();
+  }
+
+  if (action && action.startsWith('process_edge:')) {
+    activeEdgeIdx = edgeIdx;
+    renderEdgeList();
+    drawGraph();
+  }
+
+  if (action && action.startsWith('find_step:')) {
+    activeEdgeIdx = edgeIdx;
+    drawGraph();
+  }
+
+  if (action && action.startsWith('union_accept:')) {
+    ufState.parent = [...parentSnap];
+    ufState.rank   = [...rankSnap];
+    // find changed
+    const prevP = steps.find(st => st.action === `find_step:${edgeIdx}`);
+    renderUFTable([0,1,2,3],[0,1,2,3]);
+    drawGraph();
+  }
+
+  if (action && action.startsWith('accept_edge:')) {
+    const edge = SORTED_EDGES[edgeIdx];
+    edgeStatus[edgeIdx] = 'accepted';
+    mstEdges.push({...edge, order: edgeIdx});
+    totalWeight += edge.w;
+    activeEdgeIdx = -1;
+    renderEdgeList();
+    drawGraph();
+    document.getElementById('info-weight').textContent = totalWeight;
+    document.getElementById('info-edges').textContent = `${mstEdges.length} / 3`;
+    document.getElementById('info-processed').textContent = `${mstEdges.length + rejectedEdges.length} / 5`;
+    updateMSTLog();
+  }
+
+  if (action && action.startsWith('reject_edge:')) {
+    const edge = SORTED_EDGES[edgeIdx];
+    edgeStatus[edgeIdx] = 'rejected';
+    rejectedEdges.push({...edge, order: edgeIdx});
+    activeEdgeIdx = -1;
+    renderEdgeList();
+    drawGraph();
+    document.getElementById('info-processed').textContent = `${mstEdges.length + rejectedEdges.length} / 5`;
+    updateMSTLog();
+  }
+
+  if (action === 'done') {
+    activeEdgeIdx = -1;
+    document.getElementById('info-status').textContent = 'DONE ✓';
+    drawGraph();
+  }
+}
+
+function unapplyStep(s) {
+  // Rebuild state from scratch up to step currentStep-1
+  resetState();
+  for (let i = 0; i <= currentStep; i++) {
+    applyStep(steps[i]);
+  }
+}
+
+function resetState() {
+  mstEdges = [];
+  rejectedEdges = [];
+  edgeStatus = new Array(SORTED_EDGES.length).fill('pending');
+  ufState = { parent:[0,1,2,3], rank:[0,0,0,0] };
+  totalWeight = 0;
+  activeEdgeIdx = -1;
+  visibleEdgesCount = 0;
+  graphInitialized = false;
+  document.getElementById('info-weight').textContent = '0';
+  document.getElementById('info-edges').textContent = '0 / 3';
+  document.getElementById('info-processed').textContent = '0 / 5';
+  document.getElementById('info-status').textContent = 'READY';
+  renderUFTable(null,null);
+  document.getElementById('edge-list').innerHTML = ''; // Hide edge list entirely initially
+  drawGraph();
+  updateMSTLog();
+}
+
+// =====================================================
+//  EXPLANATION
+// =====================================================
+function renderExplanation(step, idx) {
+  document.getElementById('exp-step').textContent = `Step ${idx + 1} of ${steps.length}`;
+  document.getElementById('exp-title').textContent = step.title;
+  document.getElementById('exp-desc').innerHTML = step.desc;
+
+  const vars = step.vars || [];
+  document.getElementById('exp-vars').innerHTML = vars.map(v =>
+    `<div class="var-chip">${v.k} = <span>${v.v}</span></div>`
+  ).join('');
+}
+
+// =====================================================
+//  NAVIGATION
+// =====================================================
+function nextStep() {
+  if (currentStep >= steps.length - 1) return;
+  currentStep++;
+  const s = steps[currentStep];
+  highlightLines(s.lines);
+  applyStep(s);
+  renderExplanation(s, currentStep);
+  updateProgress();
+  updateBtns();
+}
+
+function prevStep() {
+  if (currentStep <= 0) { currentStep = -1; resetAll(); return; }
+  currentStep--;
+  unapplyStep(steps[currentStep]);
+  const s = steps[currentStep];
+  highlightLines(s.lines);
+  renderExplanation(s, currentStep);
+  updateProgress();
+  updateBtns();
+}
+
+function updateProgress() {
+  const pct = steps.length > 0 ? ((currentStep+1)/steps.length)*100 : 0;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('step-num').textContent = currentStep + 1;
+}
+
+function updateBtns() {
+  document.getElementById('btn-prev').disabled = currentStep <= 0;
+  document.getElementById('btn-next').disabled = currentStep >= steps.length - 1;
+}
+
+function resetAll() {
+  stopAuto();
+  currentStep = -1;
+  mstWeight = 0;
+  buildSteps();
+  resetState();
+  document.querySelectorAll('.code-line').forEach(el => {
+    el.classList.remove('active-line','highlight-line');
+    el.querySelector('.line-arrow').textContent = '';
+  });
+  document.getElementById('exp-step').textContent = 'Step 0';
+  document.getElementById('exp-title').textContent = 'Ready to Start';
+  document.getElementById('exp-desc').textContent = 'Click "Next →" to begin stepping through Kruskal\'s Algorithm.';
+  document.getElementById('exp-vars').innerHTML = '';
+  document.getElementById('prog-fill').style.width = '0%';
+  document.getElementById('step-num').textContent = '0';
+  updateBtns();
+}
+
+// =====================================================
+//  AUTO PLAY
+// =====================================================
+let autoPlaying = false;
+
+function toggleAuto() {
+  if (autoPlaying) {
+    stopAuto();
+  } else {
+    startAuto();
+  }
+}
+
+function startAuto() {
+  autoPlaying = true;
+  document.getElementById('btn-auto').textContent = '⏸ Pause';
+  tick();
+}
+
+function stopAuto() {
+  autoPlaying = false;
+  document.getElementById('btn-auto').textContent = '▶ Auto';
+  if (autoTimer) clearTimeout(autoTimer);
+}
+
+function tick() {
+  if (!autoPlaying) return;
+  if (currentStep >= steps.length - 1) { stopAuto(); return; }
+  nextStep();
+  const spd = parseInt(document.getElementById('speed-slider').value);
+  autoTimer = setTimeout(tick, spd);
+}
+
+// =====================================================
+//  INIT
+// =====================================================
+window.addEventListener('load', () => {
+  renderCode();
+  buildSteps();
+  resetState();
+
+  // Small delay to ensure canvas is sized
+  setTimeout(() => {
+    setupCanvas();
+    visibleEdgesCount = 0; // Ensures it starts blank before step 1
+    drawGraph();
+  }, 80);
+
+  window.addEventListener('resize', () => {
+    setupCanvas();
+  });
+
+  updateBtns();
+  document.getElementById('step-total').textContent = steps.length;
+});
+</script>
+</body>
+</html>
